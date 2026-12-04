@@ -15,6 +15,17 @@ export function button(text: string, callback_data: string): { text: string; cal
 
 export function backKeyboard(): InlineKeyboardMarkup { return { inline_keyboard: [[button("‹ Back", "menu:main")]] }; }
 
+/** Tap-to-switch keyboard for the /accounts list. */
+export function accountsKeyboard(emails: string[], active: string | null): InlineKeyboardMarkup {
+  const rows = emails.map((email) =>
+    email === active
+      ? [button(`★ ${email} (active)`, "noop")]
+      : [button(`○ ${email}`, `acct:sw:${email}`)],
+  );
+  rows.push([button("➕ Add account", "acct:add"), button("🔄 Refresh", "acct:list")]);
+  return { inline_keyboard: rows };
+}
+
 export function contextActionsKeyboard(): InlineKeyboardMarkup {
   return {
     inline_keyboard: [
