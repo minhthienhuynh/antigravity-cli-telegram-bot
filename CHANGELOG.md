@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- **Multi-account management (`/accounts`)**: list, switch, add and remove Google accounts through the **agy-accounts plugin** (billythekidz/agy-accounts — must be installed under `~/.gemini/config/plugins/agy-accounts/`), no keyring helper needed.
+  - `/accounts` lists saved accounts (from `~/.gemini/google_accounts.json` + `~/.gemini/antigravity-cli/profiles/`) with a tap-to-switch inline keyboard.
+  - `/accounts set <email>` switches the active account; running turns keep their in-memory token, new turns pick up the new account automatically (per-turn process spawn).
+  - `/accounts add` starts the Google sign-in flow and delivers the auth URL to the chat (redirect must reach the server, e.g. via SSH tunnel).
+  - `/code <callback-url>` finishes the phone-browser sign-in: paste the failed localhost redirect URL and the bot exchanges the code using the plugin's own OAuth client (read from the installed plugin at runtime — never hardcoded).
+  - `/accounts remove <email> confirm` deletes a saved profile (active account protected).
+  - `/accounts quotaall` (alias `/quotaall`) probes quota of every saved account; refused while AGY is busy.
+  - **Keyring mirror (fix, 2026-12-04)**: agy reads its OAuth token from the OS keyring (`secret-tool`, service=gemini), not the token files, and the plugin's `set` only writes files — so switches and per-account probes silently kept the previous account. Every switch/add/probe now mirrors the profile token into the keyring (`secret-tool store`) and restores it afterwards; quotaall refuses to run when the keyring is unavailable.
+  - Plugin CLI is preferred for `set`/`add`/`remove` (sub-100 ms, no AGY quota burn); `agy --print` remains the fallback.
+  - Callback wire format `acct:sw:<email>` / `acct:add` / `acct:list` with strict email validation on both sides.
+  - Active account shown in `/status` and the `/new` session banner + `/session` (read from `google_accounts.json`, never spawns agy).
+  - `JobQueue.isBusy()` exposes global activity; account actions surface a notice when AGY is mid-task.
+
 ## [0.9.0] - 2026-11-30
 
 ### Added

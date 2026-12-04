@@ -8,6 +8,7 @@ import { handleCallback } from "../src/router/callbacks.js";
 import { handleUpdate } from "../src/router/updates.js";
 import { authorizedUser } from "../src/router/auth.js";
 import { settingsFor } from "../src/domain/settings.js";
+import { activeAccountEmail } from "../src/usecases/accounts.js";
 import { ORIGINAL_COMMANDS } from "./helpers/original-commands.js";
 
 test("auth: privateOnly + user/chat allowlist matrix", () => {
@@ -64,6 +65,7 @@ test("/new resets the session and emits the golden session banner", async () => 
       "• <b>Verbose:</b> <code>detailed</code>",
       "• <b>Context Limit:</b> <code>1,000,000 tokens</code>",
       "• <b>Sandbox:</b> <code>Disabled</code>",
+      `• <b>Account:</b> <code>${activeAccountEmail() || "unknown"}</code>`,
     ].join("\n");
     assert.equal(html, expected);
     assert.equal(harness.telegram.lastPayload("sendMessage")?.parse_mode, "HTML");
@@ -142,7 +144,9 @@ test("status, tokens, and session readouts keep their golden copy", async () => 
   const ctx = asAppContext(harness);
   try {
     await handleCommand(ctx, textUpdate(777, "").message!, "/status", []);
-    assert.equal(harness.telegram.sentTexts().at(-1), "Status: idle\nQueued for this chat: 0\nTotal queued: 0");
+    const account = activeAccountEmail();
+    const accountLine = account ? `Account: ${account}\n` : "";
+    assert.equal(harness.telegram.sentTexts().at(-1), `Status: idle\n${accountLine}Queued for this chat: 0\nTotal queued: 0`);
 
     await handleCommand(ctx, textUpdate(777, "").message!, "/tokens", []);
     assert.equal(

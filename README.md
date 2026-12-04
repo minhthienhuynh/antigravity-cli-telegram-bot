@@ -62,6 +62,7 @@ service under a dedicated Unix user.
 - Inline pickers for model, effort, mode, and sandbox selection.
 - Browse, paginate, and resume saved AGY conversations from the AGY SQLite database.
 - Live AGY model quota reports through a PTY-backed `/usage` command.
+- Multi-account management through `/accounts`: list, switch, add and remove Google accounts (agy-accounts plugin), plus `/code` to finish sign-in from a phone and `/quotaall` for per-account quotas.
 - Live AGY credits reports through a PTY-backed `/credits` command.
 - Live AGY active context token breakdown through a PTY-backed `/context` command.
 - Active Context Usage % and visual progress bar representation based on per-model context limits (Gemini 1M/2M, Claude 200K, GPT 128K).
