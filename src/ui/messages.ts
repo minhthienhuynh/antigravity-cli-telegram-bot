@@ -5,6 +5,7 @@ import { formatModelDisplay } from "../domain/orchestrator.js";
 import { escapeHtml } from "../telegram.js";
 import { settingsFor } from "../domain/settings.js";
 import { resolveEffectiveForumThreadId } from "../domain/topic-namer.js";
+import { activeAccountEmail } from "../usecases/accounts.js";
 import type { ChatId, SessionSettings, Usage } from "../types.js";
 
 export function settingsText(settings: SessionSettings): string {
@@ -47,6 +48,7 @@ export function sessionInfoHtml(context: AppContext, chatId: ChatId): string {
     `• <b>Verbose:</b> <code>${escapeHtml(settings.verbose || "detailed")}</code>`,
     `• <b>Context Limit:</b> <code>${escapeHtml(contextStr)}</code>`,
     `• <b>Sandbox:</b> <code>${settings.sandbox ? "Enabled" : "Disabled"}</code>`,
+    `• <b>Account:</b> <code>${escapeHtml(activeAccountEmail() || "unknown")}</code>`,
     showAutoTopic ? `• <b>Auto-Topic:</b> <code>${settings.autoTopicRename ? "Enabled" : "Disabled"}</code>` : null,
     settings.workspace ? `• <b>Workspace:</b> <code>${escapeHtml(settings.workspace)}</code>` : null,
     context.config.agy.project ? `• <b>Project:</b> <code>${escapeHtml(context.config.agy.project)}</code>` : null,
@@ -89,6 +91,8 @@ export function sessionText(context: AppContext, chatId: ChatId): string {
   }
   const customWs = settingsFor(context, chatId).workspace;
   lines.push(`Workspace: ${customWs || context.config.agy.workspace}${customWs ? " (custom)" : " (default)"}`);
+  const activeAccount = activeAccountEmail();
+  if (activeAccount) lines.push(`Account: ${activeAccount}`);
   lines.push(settingsText(settingsFor(context, chatId)));
   lines.push(`Status: ${status.active ? "running" : "idle"}`);
   return lines.join("\n");

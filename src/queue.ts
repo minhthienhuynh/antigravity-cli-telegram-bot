@@ -72,6 +72,11 @@ export class JobQueue {
     };
   }
 
+  /** True when any job is active or pending across all chats. */
+  public isBusy(): boolean {
+    return this.activeJobs.size > 0 || this.pending.length > 0;
+  }
+
   private async drain(): Promise<void> {
     if (this.isDraining) return;
     this.isDraining = true;

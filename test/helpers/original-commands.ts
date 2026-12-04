@@ -14,4 +14,11 @@ export const ORIGINAL_COMMANDS: string[] = [
   "/btw", "/fork", "/branch", "/rewind", "/undo",
 ];
 
-export const EXPECTED_REGISTRY: string[] = [...new Set(ORIGINAL_COMMANDS)].sort();
+/** Commands added on top of the original surface (multi-account management). */
+export const EXTENDED_COMMANDS: string[] = [
+  "/accounts", "/account", "/acct",
+  "/code", "/authcode",
+  "/quotaall", "/allquota",
+];
+
+export const EXPECTED_REGISTRY: string[] = [...new Set([...ORIGINAL_COMMANDS, ...EXTENDED_COMMANDS])].sort();
