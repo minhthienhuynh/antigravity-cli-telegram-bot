@@ -8,6 +8,7 @@ export type CallbackAction =
   | { kind: "menu"; menu: string; page: number }
   | { kind: "resume-page"; page: number }
   | { kind: "resume-use"; conversationId: string }
+  | { kind: "acct"; op: "sw" | "add" | "list"; email?: string }
   | { kind: "usage" }
   | { kind: "credits" }
   | { kind: "context" }
@@ -24,7 +25,7 @@ export type CallbackAction =
 
 const RESUME_PAGE_PREFIX = "resume:page:";
 const RESUME_USE_PREFIX = "resume:use:";
-
+const ACCT_SW_PREFIX = "acct:sw:";
 export function parseCallbackAction(data: string): CallbackAction | null {
   if (data === "noop") return { kind: "noop" };
   if (data.startsWith("menu:")) {
@@ -45,6 +46,12 @@ export function parseCallbackAction(data: string): CallbackAction | null {
   if (data.startsWith(RESUME_USE_PREFIX)) {
     return { kind: "resume-use", conversationId: data.slice(RESUME_USE_PREFIX.length).trim() };
   }
+  if (data.startsWith(ACCT_SW_PREFIX)) {
+    const email = data.slice(ACCT_SW_PREFIX.length).trim();
+    return /^[\w.+-]+@[\w.-]+$/.test(email) ? { kind: "acct", op: "sw", email } : { kind: "noop" };
+  }
+  if (data === "acct:add") return { kind: "acct", op: "add" };
+  if (data === "acct:list") return { kind: "acct", op: "list" };
   if (data === "action:usage") return { kind: "usage" };
   if (data === "action:credits") return { kind: "credits" };
   if (data === "action:context") return { kind: "context" };
@@ -73,6 +80,7 @@ export function serializeCallbackData(action: CallbackAction): string {
     case "menu": return action.page ? `menu:${action.menu}:${action.page}` : `menu:${action.menu}`;
     case "resume-page": return `${RESUME_PAGE_PREFIX}${action.page}`;
     case "resume-use": return `${RESUME_USE_PREFIX}${action.conversationId}`;
+    case "acct": return action.op === "sw" ? `acct:sw:${action.email}` : `acct:${action.op}`;
     case "usage": return "action:usage";
     case "credits": return "action:credits";
     case "context": return "action:context";

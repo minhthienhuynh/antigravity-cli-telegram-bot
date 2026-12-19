@@ -21,6 +21,8 @@ import { cliOutput, CLI_COMMANDS, showCliOption, showMain, showMenu, showResumeM
 import { orchestratorPanelHtml, sessionInfoHtml } from "../ui/messages.js";
 import { enqueueJob } from "../usecases/enqueue.js";
 import { runCustomAgy } from "../usecases/custom-agy.js";
+import { accountsListText, addAccount, readAccountsRegistry, switchAccount } from "../usecases/accounts.js";
+import { accountsKeyboard } from "../ui/inline-keyboards.js";
 import { persistDefaultSettings } from "../usecases/default-settings.js";
 import { updateBot } from "../usecases/self-update.js";
 import { selectModel, updateOrchestratorSetting, type OrchestratorUpdateAction } from "../usecases/model-selection.js";
@@ -65,6 +67,9 @@ export async function handleCallback(context: AppContext, callback: TelegramCall
     case "credits":
       enqueueJob(context, chatId, { kind: "credits" });
       return;
+    case "acct":
+      await handleAccountAction(context, chatId, messageId, action);
+      return;
     case "context":
       enqueueJob(context, chatId, { kind: "context" });
       return;
@@ -108,6 +113,51 @@ export async function handleCallback(context: AppContext, callback: TelegramCall
       await applySettingChange(context, chatId, messageId, action.key, action.value);
       return;
   }
+}
+
+async function handleAccountAction(context: AppContext, chatId: import("../types.js").ChatId, messageId: number, action: { op: "sw" | "add" | "list"; email?: string }): Promise<void> {
+  if (action.op === "sw" && action.email) {
+    const email = action.email;
+    await context.telegram.sendMessage(chatId, `Switching to ${email}…`).catch(() => undefined);
+    try {
+      const response = await switchAccount(context, email);
+      await context.telegram.sendMessage(chatId, `✅ ${response.slice(0, 600)}`).catch(() => undefined);
+    } catch (error) {
+      await context.telegram.sendMessage(chatId, `❌ Switch failed: ${(error as Error).message.slice(0, 300)}`).catch(() => undefined);
+    }
+    return;
+  }
+  if (action.op === "add") {
+    await context.telegram.sendMessage(chatId, "🔑 Starting Google sign-in…").catch(() => undefined);
+    try {
+      const { response, authUrl } = await addAccount(context);
+      if (!authUrl) {
+        await context.telegram.sendMessage(chatId, `❌ Could not start sign-in:\n${response.slice(0, 400)}`).catch(() => undefined);
+        return;
+      }
+      await context.telegram.sendMessage(
+        chatId,
+        [
+          "Open this link and complete the Google sign-in:",
+          "",
+          authUrl,
+          "",
+          "⚠️ The redirect goes to http://localhost:PORT/auth/callback on the server running the bot — open the link from a browser that can reach it (e.g. SSH tunnel).",
+        ].join("\n"),
+      ).catch(() => undefined);
+    } catch (error) {
+      await context.telegram.sendMessage(chatId, `❌ Sign-in failed: ${(error as Error).message.slice(0, 300)}`).catch(() => undefined);
+    }
+    return;
+  }
+  // op === "list": refresh the list in place.
+  const registry = readAccountsRegistry();
+  await context.telegram.editMessageText(
+    chatId,
+    messageId,
+    accountsListText(registry),
+    accountsKeyboard(registry.accounts, registry.active),
+  ).catch(() => undefined);
 }
 
 async function resumeConversation(context: AppContext, chatId: import("../types.js").ChatId, messageId: number, convId: string): Promise<void> {

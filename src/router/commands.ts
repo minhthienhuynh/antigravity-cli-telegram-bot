@@ -36,6 +36,7 @@ import { resolveWorkspacePath } from "../domain/workspace.js";
 import { handleDiffCommand } from "../usecases/diff-command.js";
 import { handleTitleCommand } from "../usecases/title-command.js";
 import { resetForumTopicNameIfAutoRenamed } from "../usecases/topic-reset.js";
+import { handleAccountsCommand, handleCodeCommand, activeAccountEmail } from "../usecases/accounts.js";
 import { handleSkillsCommand } from "../usecases/skills-command.js";
 import { handleMcpCommand } from "../usecases/mcp-command.js";
 import { handleBtwCommand } from "../usecases/btw-command.js";
@@ -594,6 +595,30 @@ command("/session")(async ({ context, chatId }) => {
 
 command("/usage", "/quota")(async ({ context, chatId }) => enqueueJob(context, chatId, { kind: "usage" }));
 
+command("/accounts", "/account", "/acct")(async ({ context, chatId, args }) => {
+  await handleAccountsCommand(
+    context,
+    chatId,
+    args,
+    async (text, markup) => { await replyWithHtml(context, chatId, text, markup as never); },
+    async (text, markup) => { await reply(context, chatId, text, markup as never); },
+  );
+});
+
+command("/code", "/authcode")(async ({ context, chatId, args }) => {
+  await handleCodeCommand(context, chatId, args, async (text) => { await reply(context, chatId, text); });
+});
+
+command("/quotaall", "/allquota")(async ({ context, chatId, args }) => {
+  await handleAccountsCommand(
+    context,
+    chatId,
+    ["quotaall", ...args],
+    async (text, markup) => { await replyWithHtml(context, chatId, text, markup as never); },
+    async (text, markup) => { await reply(context, chatId, text, markup as never); },
+  );
+});
+
 command("/credits")(async ({ context, chatId }) => enqueueJob(context, chatId, { kind: "credits" }));
 
 command("/context")(async ({ context, chatId }) => enqueueJob(context, chatId, { kind: "context" }));
@@ -604,7 +629,9 @@ command("/tokens")(async ({ context, chatId }) => {
 
 command("/status")(async ({ context, chatId }) => {
   const status = context.queue.statusForChat(chatId);
-  await reply(context, chatId, `Status: ${status.active ? `running (${status.active.id})` : "idle"}\nQueued for this chat: ${status.queued}\nTotal queued: ${status.totalQueued}`, createMainKeyboard(settingsFor(context, chatId)));
+  const account = activeAccountEmail();
+  const accountLine = account ? `Account: ${account}\n` : "";
+  await reply(context, chatId, `Status: ${status.active ? `running (${status.active.id})` : "idle"}\n${accountLine}Queued for this chat: ${status.queued}\nTotal queued: ${status.totalQueued}`, createMainKeyboard(settingsFor(context, chatId)));
 });
 
 command("/cancel", "/kill", "/stop")(async ({ context, chatId }) => {
