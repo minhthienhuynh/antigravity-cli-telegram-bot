@@ -1,19 +1,52 @@
 import { isEffort, isMode, isVerbose, isMenuProfile } from "../config.js";
-import { getActiveModels, getModelMaxContext, modelLabel } from "../models.js";
+import { getActiveModels, getModelMaxContext, hasDynamicModels, modelLabel } from "../models.js";
 import type { AppContext } from "../context.js";
 import type { ChatId, ModelOption, SessionSettings } from "../types.js";
 
 export type SettingsOutputFormat = NonNullable<SessionSettings["outputFormat"]>;
 
+/**
+ * Explicit AGY_ALLOWED_MODELS always wins (hard allowlist, even over a live
+ * refresh). Otherwise, once `agy models` has returned a list this process
+ * lifetime, only those dynamic models are allowed — the static
+ * DEFAULT_MODELS fallback applies only before the first successful refresh.
+ */
 export function isModelAllowed(context: Pick<AppContext, "config">, modelId: string): boolean {
   const { allowedModels, allowedModelsExplicit } = context.config.agy;
   if (allowedModelsExplicit !== false && allowedModels.length > 0) {
     return allowedModels.includes(modelId);
   }
+  if (hasDynamicModels()) {
+    return getActiveModels().some((model) => model.id === modelId);
+  }
   return getActiveModels().some((model) => model.id === modelId) || allowedModels.includes(modelId);
 }
 
 export function getAvailableModels(context: Pick<AppContext, "config" | "state">, chatId?: ChatId): ModelOption[] {
+  const { allowedModels, allowedModelsExplicit } = context.config.agy;
+  const explicit = allowedModelsExplicit !== false && allowedModels.length > 0;
+
+  // Explicit allowlist: show exactly the configured models.
+  if (explicit) {
+    const byId = new Map<string, ModelOption>();
+    for (const id of allowedModels) {
+      const trimmed = id.trim();
+      if (!trimmed || byId.has(trimmed)) continue;
+      byId.set(trimmed, {
+        id: trimmed,
+        label: modelLabel(trimmed),
+        maxContextWindow: getModelMaxContext(trimmed),
+      });
+    }
+    return [...byId.values()].filter((model) => isModelAllowed(context, model.id));
+  }
+
+  // Dynamic mode: after a successful `agy models` refresh, show only the
+  // live models. Stored/configured defaults that are no longer live drop out.
+  if (hasDynamicModels()) {
+    return getActiveModels().filter((model) => isModelAllowed(context, model.id));
+  }
+
   const byId = new Map<string, ModelOption>();
   const register = (id: string) => {
     const trimmed = id.trim();
@@ -38,8 +71,14 @@ export function getAvailableModels(context: Pick<AppContext, "config" | "state">
 
 export function settingsFor(context: AppContext, chatId: ChatId): SessionSettings {
   const config = context.config;
+  const configuredModel = config.agy.model || null;
+  const defaultModel = configuredModel && isModelAllowed(context, configuredModel)
+    ? configuredModel
+    : hasDynamicModels()
+      ? getActiveModels()[0]?.id ?? null
+      : configuredModel;
   const defaults: SessionSettings = {
-    model: config.agy.model || null,
+    model: defaultModel,
     effort: config.agy.effort,
     orchestratorPlanner: config.agy.orchestratorPlanner || null,
     orchestratorExecutor: config.agy.orchestratorExecutor || null,

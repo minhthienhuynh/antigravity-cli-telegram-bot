@@ -1,4 +1,4 @@
-import { parseAgyModelsOutput, setActiveModels, modelLabel } from "../models.js";
+import { parseAgyModelsOutput, resetActiveModels, setActiveModels, modelLabel } from "../models.js";
 import { runAgyCommand } from "../agy-runner.js";
 import type { AppContext } from "../context.js";
 import { isEffort } from "../config.js";
@@ -15,15 +15,20 @@ import {
 import { button } from "../ui/inline-keyboards.js";
 import type { ChatId, InlineKeyboardMarkup, SessionSettings } from "../types.js";
 
-export async function refreshModels(context: AppContext): Promise<void> {
+export async function refreshModels(context: AppContext): Promise<boolean> {
   try {
     const output = await runAgyCommand(context.config.agy, ["models"], 15_000);
     const parsed = parseAgyModelsOutput(output);
     if (parsed.length > 0) {
       setActiveModels(parsed);
+      return true;
     }
+    resetActiveModels();
+    return false;
   } catch {
-    // Keep fallback models if agy models is unavailable
+    // No live list yet: fall back to DEFAULT_MODELS until a refresh succeeds.
+    // A previously loaded dynamic list stays active.
+    return false;
   }
 }
 

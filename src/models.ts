@@ -37,15 +37,28 @@ export const DEFAULT_MODELS: ModelOption[] = [
 ];
 
 let activeModels: ModelOption[] = [...DEFAULT_MODELS];
+let dynamicModelsLoaded = false;
 
 export function getActiveModels(): ModelOption[] {
   return activeModels;
 }
 
+/** True once `agy models` has returned a usable list this process lifetime. */
+export function hasDynamicModels(): boolean {
+  return dynamicModelsLoaded;
+}
+
 export function setActiveModels(models: ModelOption[]): void {
   if (models && models.length > 0) {
     activeModels = models;
+    dynamicModelsLoaded = true;
   }
+}
+
+/** Restore the static fallback list (used when a live refresh is unavailable). */
+export function resetActiveModels(): void {
+  activeModels = [...DEFAULT_MODELS];
+  dynamicModelsLoaded = false;
 }
 
 export function parseAgyModelsOutput(output: string): ModelOption[] {
